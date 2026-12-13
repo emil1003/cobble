@@ -20,24 +20,6 @@ pub enum InterpreterError {
     PCOutOfBounds(u16),
 }
 
-/// Performs a wrapping addition and returns a tuple containing the result and an overflow flag.
-#[inline]
-fn add_with_overflow(a: u8, b: u8) -> (u8, bool) {
-    match a.checked_add(b) {
-        Some(s) => (s, false),
-        None => (a.wrapping_add(b), true),
-    }
-}
-
-/// Performs a wrapping subtraction and returns a tuple containing the result and an overflow flag.
-#[inline]
-fn sub_with_overflow(a: u8, b: u8) -> (u8, bool) {
-    match a.checked_sub(b) {
-        Some(s) => (s, false),
-        None => (a.wrapping_sub(b), true),
-    }
-}
-
 /// Extension trait for error-mapped register interaction
 pub trait RegisterAccess {
     fn read_err(&self, reg: u8) -> Result<u8, InterpreterError>;
@@ -73,7 +55,7 @@ pub fn interpret(instr: &Instr, state: &mut State) -> Result<Option<u16>, Interp
             imm: Imm8(imm),
         } => {
             let a = state.regs.read_err(*rs1)?;
-            let (res, overflow) = add_with_overflow(a, *imm);
+            let (res, overflow) = a.overflowing_add(*imm);
             state.regs.write_err(*rd, res)?;
             state.flags = (res.eq(&0u8), overflow).into();
             Ok(Some(state.pc + 1))
@@ -98,7 +80,7 @@ pub fn interpret(instr: &Instr, state: &mut State) -> Result<Option<u16>, Interp
         } => {
             let a = state.regs.read_err(*rs1)?;
             let b = state.regs.read_err(*rs2)?;
-            let (res, overflow) = add_with_overflow(a, b);
+            let (res, overflow) = a.overflowing_add(b);
             state.regs.write_err(*rd, res)?;
             state.flags = (res.eq(&0u8), overflow).into();
             Ok(Some(state.pc + 1))
@@ -110,7 +92,7 @@ pub fn interpret(instr: &Instr, state: &mut State) -> Result<Option<u16>, Interp
         } => {
             let a = state.regs.read_err(*rs1)?;
             let b = state.regs.read_err(*rs2)?;
-            let (res, overflow) = sub_with_overflow(a, b);
+            let (res, overflow) = a.overflowing_sub(b);
             state.regs.write_err(*rd, res)?;
             state.flags = (res.eq(&0u8), overflow).into();
             Ok(Some(state.pc + 1))
