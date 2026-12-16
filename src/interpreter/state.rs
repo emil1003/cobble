@@ -110,3 +110,49 @@ impl State {
         Self::default()
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_register_zero_is_always_zero() {
+        let mut regs = Registers::default();
+
+        // Register 0 reads as zero, and writes to it are accepted but ignored.
+        assert_eq!(regs.r(0), Some(0));
+        assert!(regs.w(0, 42).is_ok());
+        assert_eq!(regs.r(0), Some(0));
+    }
+
+    #[test]
+    fn test_registers_one_to_fifteen() {
+        let mut regs = Registers::default();
+
+        // Write each register a distinct value and read it back.
+        for i in 1..=15 {
+            assert!(regs.w(i, i * 2).is_ok());
+            assert_eq!(regs.r(i), Some(i * 2));
+        }
+
+        // Overwriting a single register does not affect the others.
+        assert!(regs.w(7, 0xff).is_ok());
+        assert_eq!(regs.r(7), Some(0xff));
+        assert_eq!(regs.r(6), Some(12));
+        assert_eq!(regs.r(8), Some(16));
+    }
+
+    #[test]
+    fn test_invalid_registers_fail() {
+        let mut regs = Registers::default();
+
+        // Any register above 15 fails on read and write.
+        for i in 16..=u8::MAX {
+            assert_eq!(regs.r(i), None);
+            assert!(matches!(
+                regs.w(i, 0x42),
+                Err(RegisterError::NoSuchRegister(n)) if n == i
+            ));
+        }
+    }
+}
