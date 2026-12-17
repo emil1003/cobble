@@ -29,7 +29,8 @@ pub trait RegisterAccess {
 impl RegisterAccess for Registers {
     #[inline(always)]
     fn read_err(&self, reg: u8) -> Result<u8, InterpreterError> {
-        self.r(reg).ok_or(InterpreterError::InvalidRegister(reg))
+        self.r(reg)
+            .map_err(|_| InterpreterError::InvalidRegister(reg))
     }
 
     #[inline(always)]

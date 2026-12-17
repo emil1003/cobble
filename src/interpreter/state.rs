@@ -3,7 +3,7 @@ use std::fmt::{self, Error};
 use console::style;
 use thiserror::Error;
 
-#[derive(Debug, Error)]
+#[derive(Debug, Error, PartialEq)]
 pub enum RegisterError {
     #[error("No such register: {0}")]
     NoSuchRegister(u8),
@@ -15,13 +15,13 @@ pub struct Registers([u8; 15]);
 
 impl Registers {
     /// Read a value from a register.
-    /// Returns `None` if no such register
+    /// Returns `Err` if no such register
     #[inline]
-    pub fn r(&self, reg: u8) -> Option<u8> {
+    pub fn r(&self, reg: u8) -> Result<u8, RegisterError> {
         match reg {
-            0 => Some(0),
-            1..=15 => Some(self.0[(reg as usize) - 1]),
-            _ => None,
+            0 => Ok(0),
+            1..=15 => Ok(self.0[(reg as usize) - 1]),
+            _ => Err(RegisterError::NoSuchRegister(reg)),
         }
     }
 
@@ -43,8 +43,8 @@ impl Registers {
 impl fmt::Display for Registers {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         for i in 0..=7 {
-            let left = self.r(i).ok_or(Error)?;
-            let right = self.r(i + 8).ok_or(Error)?;
+            let left = self.r(i).map_err(|_| Error)?;
+            let right = self.r(i + 8).map_err(|_| Error)?;
             write!(f, "{:<3}: 0x{:02x} ", style(format!("r{}", i)).bold(), left)?;
             writeln!(
                 f,
@@ -120,9 +120,9 @@ mod tests {
         let mut regs = Registers::default();
 
         // Register 0 reads as zero, and writes to it are accepted but ignored.
-        assert_eq!(regs.r(0), Some(0));
+        assert_eq!(regs.r(0), Ok(0));
         assert!(regs.w(0, 42).is_ok());
-        assert_eq!(regs.r(0), Some(0));
+        assert_eq!(regs.r(0), Ok(0));
     }
 
     #[test]
@@ -132,14 +132,14 @@ mod tests {
         // Write each register a distinct value and read it back.
         for i in 1..=15 {
             assert!(regs.w(i, i * 2).is_ok());
-            assert_eq!(regs.r(i), Some(i * 2));
+            assert_eq!(regs.r(i), Ok(i * 2));
         }
 
         // Overwriting a single register does not affect the others.
         assert!(regs.w(7, 0xff).is_ok());
-        assert_eq!(regs.r(7), Some(0xff));
-        assert_eq!(regs.r(6), Some(12));
-        assert_eq!(regs.r(8), Some(16));
+        assert_eq!(regs.r(7), Ok(0xff));
+        assert_eq!(regs.r(6), Ok(12));
+        assert_eq!(regs.r(8), Ok(16));
     }
 
     #[test]
@@ -148,7 +148,10 @@ mod tests {
 
         // Any register above 15 fails on read and write.
         for i in 16..=u8::MAX {
-            assert_eq!(regs.r(i), None);
+            assert!(matches!(
+                regs.r(i),
+                Err(RegisterError::NoSuchRegister(n)) if n == i
+            ));
             assert!(matches!(
                 regs.w(i, 0x42),
                 Err(RegisterError::NoSuchRegister(n)) if n == i
