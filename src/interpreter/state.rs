@@ -9,9 +9,13 @@ pub enum RegisterError {
     NoSuchRegister(u8),
 }
 
+/// The highest register number that maps to a real register. Register 0 is
+/// hardwired to zero, so the array holds registers 1..=MAX_REGISTER.
+const MAX_REGISTER: u8 = 15;
+
 /// Collection of read-write registers
 #[derive(Default)]
-pub struct Registers([u8; 15]);
+pub struct Registers([u8; MAX_REGISTER as usize]);
 
 impl Registers {
     /// Read a value from a register.
@@ -20,7 +24,7 @@ impl Registers {
     pub fn r(&self, reg: u8) -> Result<u8, RegisterError> {
         match reg {
             0 => Ok(0),
-            1..=15 => Ok(self.0[(reg as usize) - 1]),
+            1..=MAX_REGISTER => Ok(self.0[(reg as usize) - 1]),
             _ => Err(RegisterError::NoSuchRegister(reg)),
         }
     }
@@ -31,7 +35,7 @@ impl Registers {
     pub fn w(&mut self, reg: u8, v: u8) -> Result<(), RegisterError> {
         match reg {
             0 => Ok(()),
-            1..=15 => {
+            1..=MAX_REGISTER => {
                 self.0[(reg as usize) - 1] = v;
                 Ok(())
             }
